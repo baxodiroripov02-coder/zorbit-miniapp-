@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b18">
+<title>ZORBIT — Tap to Earn</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#070b18;--ink:#f3f6ff;--mute:#8d9bb8;--line:#ffffff14;
+  --panel:#0f1830;--panel2:#16213f;
+  --gold:#ffd36a;--gold2:#f0a62c;--cyan:#58d6ff;--violet:#8f7dff;--green:#4be3a0;--red:#ff6b7a;
+  --lg:#cd8b57; /* league colour, changed by JS */
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+body{min-height:100vh;background:
+  radial-gradient(120% 60% at 50% -8%,#1b3868 0,#0b1530 45%,transparent 75%),
+  radial-gradient(60% 40% at 100% 60%,#2a1d5a55,transparent 70%),var(--bg)}
+canvas#stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.8}
+.app{position:relative;z-index:1;max-width:480px;margin:auto;min-height:100vh;padding:calc(14px + env(safe-area-inset-top)) 16px 112px}
+button{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:11px}
+.mark{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-weight:900;font-size:22px;color:#2a1a05;
+  background:conic-gradient(from 210deg,#fff0b0,#e9a835,#8a5410,#ffd66b,#fff0b0);box-shadow:0 0 26px #f5bd4a55,inset 0 0 0 2px #ffffff55}
+.brand b{font-size:21px;letter-spacing:.14em;display:block;line-height:1}
+.brand small{color:var(--mute);font-size:11px}
+.chip{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:30px;background:#ffffff0c;border:1px solid var(--line);font-size:13px;font-weight:600}
+.chip i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;color:#20140a;background:var(--lg);box-shadow:0 0 12px var(--lg)}
+
+/* sections */
+.section{display:none}.section.active{display:block;animation:fade .28s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h2.t{font-size:22px;margin:6px 0 4px;letter-spacing:-.01em}
+p.sub{margin:0 0 16px;color:var(--mute);font-size:13px;line-height:1.45}
+
+/* home */
+.bal{text-align:center;margin:6px 0 2px}
+.bal .l{font-size:13px;color:var(--mute)}
+.amount{display:flex;justify-content:center;align-items:center;gap:10px;font-weight:900;font-size:clamp(34px,10.5vw,46px);letter-spacing:-.03em;margin:2px 0 8px}
+.amount svg{width:.8em;height:.8em;flex:none}
+.league{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:20px;background:#ffffff0c;border:1px solid var(--line);font-size:12.5px;font-weight:700}
+.league i{width:10px;height:10px;border-radius:50%;background:var(--lg);box-shadow:0 0 10px var(--lg)}
+.lprog{margin:10px auto 0;width:min(320px,86%)}
+.bar{height:7px;border-radius:9px;background:#ffffff14;overflow:hidden}
+.bar>div{height:100%;border-radius:9px;transition:width .25s}
+.lprog .bar>div{background:linear-gradient(90deg,var(--lg),#fff8)}
+.lprog small{display:flex;justify-content:space-between;color:var(--mute);font-size:11px;margin-top:5px}
+
+.stage{height:318px;display:grid;place-items:center;position:relative;margin:4px 0 0;perspective:700px;touch-action:manipulation}
+.ring{position:absolute;border-radius:50%;pointer-events:none}
+.r1{width:292px;height:292px;border:1px solid #58d6ff30;transform:rotateX(68deg);box-shadow:0 0 50px #2aa8ff14,inset 0 0 30px #2aa8ff10}
+.r2{width:340px;height:340px;border:1px dashed #ffd36a26;transform:rotateX(68deg) rotateZ(0deg);animation:spin 40s linear infinite}
+.r1 b,.r2 b{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan);top:-4px;left:50%}
+.r2 b{background:var(--gold);box-shadow:0 0 14px var(--gold);top:auto;bottom:-4px}
+.r1{animation:spin 22s linear infinite reverse}
+@keyframes spin{to{transform:rotateX(68deg) rotateZ(360deg)}}
+.glow{position:absolute;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle,#ffc94a55,transparent 68%);filter:blur(6px);animation:pulse 3.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.12);opacity:.75}}
+
+.coin{--rx:0deg;--ry:0deg;width:206px;height:206px;border-radius:50%;position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .14s ease-out;
+  background:
+    repeating-conic-gradient(from 0deg,#fff1b8 0 3deg,#c9871f 3deg 6deg);
+  box-shadow:0 22px 40px #0009,0 0 0 3px #7a4a0e,0 0 60px #ffc54a55,inset 0 0 0 2px #fff6;
+  animation:float 5s ease-in-out infinite}
+@keyframes float{50%{translate:0 -7px}}
+.coin.hit{transition:transform .05s}
+.coin .face{position:absolute;inset:11px;border-radius:50%;
+  background:radial-gradient(circle at 32% 22%,#fff6c4 0,#f4c552 22%,#c88418 58%,#6e3f0a 100%);
+  box-shadow:inset 0 6px 14px #fff9,inset 0 -10px 20px #5a320a99,0 0 0 2px #8a5412}
+.coin .face:before{content:"";position:absolute;inset:16px;border-radius:50%;border:2px solid #ffeeaa99;box-shadow:inset 0 0 18px #6b3e1799,0 1px 0 #fff7}
+.coin .z{position:absolute;inset:0;display:grid;place-items:center}
+.coin .z svg{width:112px;height:112px;filter:drop-shadow(0 2px 0 #fff3b8aa) drop-shadow(0 -2px 3px #4a2a0899)}
+.coin .shine{position:absolute;inset:11px;border-radius:50%;overflow:hidden;pointer-events:none}
+.coin .shine:after{content:"";position:absolute;top:-30%;left:-60%;width:40%;height:160%;transform:rotate(22deg);
+  background:linear-gradient(90deg,transparent,#fffa,transparent);animation:sheen 4.6s ease-in-out infinite}
+@keyframes sheen{0%,55%{left:-60%}100%{left:130%}}
+.tapfx{position:absolute;pointer-events:none;font-weight:900;font-size:24px;color:#ffe9a0;text-shadow:0 2px 10px #000,0 0 14px #ffb83d;animation:rise .8s ease-out forwards;z-index:4}
+@keyframes rise{to{transform:translateY(-110px) scale(1.15);opacity:0}}
+.hint{position:absolute;bottom:2px;color:var(--mute);font-size:12.5px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:6px 0 12px}
+.stat{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:11px 12px}
+.stat .k{color:var(--mute);font-size:11px}
+.stat .v{font-weight:800;font-size:16px;margin-top:4px}
+.en{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.en .top{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:8px}
+.en .bar>div{background:linear-gradient(90deg,#2aa8ff,#9cf0ff)}
+
+/* cards */
+.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:11px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mute{color:var(--mute);font-size:12.5px;line-height:1.4}
+.btn{border:0;border-radius:13px;padding:11px 15px;font-weight:800;cursor:pointer;color:#2a1a05;min-width:92px;
+  background:linear-gradient(180deg,#ffe9a2,#f0ac36);box-shadow:0 3px 0 #9a5f10,0 8px 16px #0006;transition:transform .08s,box-shadow .08s}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #9a5f10}
+.btn:disabled{background:#2a3552;color:#7f8dab;box-shadow:none}
+.btn.ghost{background:#ffffff10;color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none;font-size:22px;background:#ffffff0d;border:1px solid var(--line)}
+.up .info{flex:1;min-width:0}
+.up b{font-size:15px}
+.pips{display:flex;gap:3px;margin:8px 0 6px}
+.pips i{flex:1;height:5px;border-radius:3px;background:#ffffff16}
+.pips i.on{background:linear-gradient(90deg,var(--gold2),var(--gold))}
+.cost{font-weight:800;font-size:13px;color:var(--gold)}
+.cost.no{color:var(--red)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;background:#ffffff10;color:var(--mute)}
+
+/* leaderboard */
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#ffffff0c;border-radius:13px;padding:3px;margin:12px 0}
+.seg button{border:0;background:none;padding:9px;border-radius:10px;font-weight:700;font-size:13px;color:var(--mute)}
+.seg button.on{background:var(--panel2);color:var(--ink);box-shadow:0 2px 8px #0006}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:end;margin:8px 0 12px}
+.pod{text-align:center;border-radius:16px;padding:12px 6px;background:linear-gradient(170deg,var(--panel2),var(--panel));border:1px solid var(--line)}
+.pod.p1{padding-top:18px;border-color:#ffd36a66;box-shadow:0 0 28px #ffd36a22}
+.av{width:44px;height:44px;border-radius:50%;margin:0 auto 6px;display:grid;place-items:center;font-weight:900;color:#10131f;font-size:17px}
+.pod b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pod span{font-size:12px;color:var(--gold);font-weight:800}
+.medal{font-size:11px;font-weight:800;color:var(--mute)}
+.lb{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:13px}
+.lb:nth-child(odd){background:#ffffff06}
+.lb .rk{width:28px;text-align:center;font-weight:800;color:var(--mute);font-size:13px}
+.lb .av{width:34px;height:34px;margin:0;font-size:14px}
+.lb .nm{flex:1;min-width:0;font-weight:650;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb .nm small{display:block;color:var(--mute);font-weight:500;font-size:11px}
+.lb .sc{font-weight:800;font-size:13.5px}
+.lb.me{background:linear-gradient(90deg,#58d6ff26,#8f7dff22);border:1px solid #58d6ff55}
+.lb.pin{position:sticky;bottom:92px;margin-top:8px;backdrop-filter:blur(12px);background:#0d1630ee}
+
+/* airdrop / preview */
+.hero{text-align:center;padding:24px 16px}
+.hero .orb{width:96px;height:96px;margin:0 auto 12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b6f0ff,#4a7bff 45%,#1b1f5e 100%);box-shadow:0 0 50px #4a7bff77,inset 0 0 20px #fff6;position:relative}
+.hero .orb:after{content:"";position:absolute;left:-18px;right:-18px;top:44%;height:20px;border:2px solid #ffd36aaa;border-radius:50%;transform:rotate(-18deg)}
+.hero h3{margin:0 0 6px;font-size:19px}
+.goal .bar{height:10px;margin:10px 0 6px}
+.goal .bar>div{background:linear-gradient(90deg,var(--cyan),var(--violet),var(--gold))}
+.scroller{display:flex;gap:11px;overflow-x:auto;margin:0 -16px;padding:2px 16px 12px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.scroller::-webkit-scrollbar{display:none}
+.pv{flex:0 0 168px;scroll-snap-align:start;border-radius:20px;padding:9px;background:linear-gradient(170deg,var(--panel2),var(--panel));border:1px solid var(--line)}
+.pv .ph{height:196px;border-radius:14px;padding:9px;position:relative;overflow:hidden;background:#0a1226;border:1px solid #ffffff10}
+.pv .ph:before{content:"";position:absolute;left:50%;top:5px;width:34px;height:4px;border-radius:3px;background:#ffffff22;transform:translateX(-50%)}
+.pv .ph .l1,.pv .ph .l2,.pv .ph .l3{height:9px;border-radius:5px;background:#ffffff14;margin-top:9px}
+.pv .ph .l1{margin-top:16px;width:60%;background:#ffd36a55}.pv .ph .l2{width:90%}.pv .ph .l3{width:72%}
+.pv b{display:block;margin:9px 3px 2px;font-size:14px}
+.pv .mute{margin:0 3px 3px;font-size:12px}
+.pv .soon{position:absolute;right:8px;bottom:8px;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:9px;background:#ffd36a22;color:var(--gold)}
+.notice{font-size:11.5px;color:#7886a3;text-align:center;line-height:1.5;margin:14px 6px}
+
+/* nav */
+.nav{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(480px,100%);z-index:5;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;
+  padding:9px 8px calc(9px + env(safe-area-inset-bottom));background:#0a1224ef;backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.nav button{background:none;border:0;color:#7585a6;font-size:11px;font-weight:600;display:grid;gap:3px;justify-items:center;padding:6px 0;border-radius:12px;position:relative}
+.nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nav button.active{color:var(--gold)}
+.nav button.active:before{content:"";position:absolute;top:-9px;width:26px;height:3px;border-radius:0 0 4px 4px;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+.badge{position:absolute;top:2px;right:24%;min-width:8px;height:8px;border-radius:5px;background:var(--red);display:none}
+.badge.on{display:block}
+.toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-30px);opacity:0;z-index:20;pointer-events:none;
+  background:#ffe18f;color:#24180a;padding:10px 16px;border-radius:30px;font-weight:800;font-size:13.5px;transition:.22s;box-shadow:0 8px 24px #0008}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media(max-height:740px){.stage{height:270px}.coin{width:174px;height:174px}.coin .z svg{width:94px;height:94px}.r1{width:250px;height:250px}.r2{width:290px;height:290px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="app">
+<header>
+  <div class="brand"><div class="mark">Z</div><div><b>ZORBIT</b><small>The cosmic coin game</small></div></div>
+  <div class="chip" id="profile"><i id="pAv">P</i><span id="pName">Player</span></div>
+</header>
+
+<!-- HOME -->
+<section id="home" class="section active">
+  <div class="bal">
+    <div class="l">Your balance</div>
+    <div class="amount num"><svg viewBox="0 0 24 24"><path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z" fill="#ffd36a"/></svg><span id="balance">0</span></div>
+    <div class="league"><i></i><span id="leagueName">Bronze</span><span class="mute" id="leagueRank"></span></div>
+    <div class="lprog"><div class="bar"><div id="lbar" style="width:0%"></div></div><small><span id="lfrom">0</span><span id="lto">10K</span></small></div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="glow"></div>
+    <div class="ring r2"><b></b></div>
+    <div class="ring r1"><b></b></div>
+    <div class="coin" id="tapcoin" role="button" aria-label="Tap the ZORBIT coin" tabindex="0">
+      <div class="face"></div>
+      <div class="z"><svg viewBox="0 0 100 100"><defs><linearGradient id="zg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5412"/><stop offset="1" stop-color="#4a2808"/></linearGradient></defs>
+        <path d="M24 24h52v13L43 63h33v13H24V63l33-26H24z" fill="url(#zg)"/>
+        <ellipse cx="50" cy="50" rx="43" ry="14" transform="rotate(-24 50 50)" fill="none" stroke="#fff3b8" stroke-width="2.4" stroke-dasharray="3 5" opacity=".85"/></svg></div>
+      <div class="shine"></div>
+    </div>
+    <div class="hint">Tap the coin to earn</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="k">Per tap</div><div class="v num">+<span id="perTap">1</span></div></div>
+    <div class="stat"><div class="k">Per hour</div><div class="v num" id="perHour">0</div></div>
+    <div class="stat"><div class="k">Rank</div><div class="v num" id="rankHome">–</div></div>
+  </div>
+  <div class="en"><div class="top"><span>⚡ Energy</span><span class="num"><span id="energy">0</span> / <span id="maxenergy">0</span></span></div><div class="bar"><div id="energyfill" style="width:100%"></div></div></div>
+</section>
+
+<!-- UPGRADE -->
+<section id="upgrade" class="section">
+  <h2 class="t">Upgrade station</h2><p class="sub">Spend coins to earn faster. Every upgrade level costs more than the last — maxing out takes you close to 1 billion.</p>
+  <div id="upList"></div>
+</section>
+
+<!-- TASKS -->
+<section id="tasks" class="section">
+  <h2 class="t">Missions</h2><p class="sub">Finish a mission, then claim the reward.</p>
+  <div id="taskList"></div>
+  <p class="notice">Demo missions. Social missions will be added once the app is hosted.</p>
+</section>
+
+<!-- FRIENDS / RATING -->
+<section id="friends" class="section">
+  <h2 class="t">Rating</h2><p class="sub">Your personal score. Other players will appear when real player data is connected.</p>
+  <div class="seg"><button class="on" data-b="all">All time</button><button data-b="week">This week</button></div>
+  <div class="podium" id="podium"></div>
+  <div class="card" style="padding:6px" id="lbList"></div>
+  <div class="card">
+    <div class="row"><div><b>Invite your crew</b><div class="mute">Referral rewards turn on with the secure server.</div></div></div>
+    <div class="row" style="margin-top:12px"><span class="mute">Your invite code</span><b id="refcode" class="num">ZORBIT-PLAYER</b></div>
+    <button class="btn" style="width:100%;margin-top:12px" id="copyRef">Copy invite code</button>
+  </div>
+</section>
+
+<!-- AIRDROP / PREVIEW -->
+<section id="airdrop" class="section">
+  <h2 class="t">Airdrop zone</h2>
+  <div class="card hero"><div class="orb"></div><h3>The orbit is forming</h3><div class="mute">Airdrop details haven't been announced. Collect points and watch for official updates.</div><div style="margin-top:12px"><span class="tag">Not live · no token claim</span></div></div>
+  <div class="card goal"><div class="row"><b>Season goal</b><span class="mute num" id="goalPct">0%</span></div>
+    <div class="bar"><div id="goalBar" style="width:0%"></div></div>
+    <div class="row mute"><span class="num" id="goalNow">0</span><span class="num">1,000,000,000</span></div></div>
+  <div class="row" style="margin:6px 2px 8px"><b style="font-size:16px">Preview: coming screens</b><span class="tag">Concepts</span></div>
+  <div class="scroller">
+    <div class="pv"><div class="ph"><div class="l1"></div><div class="l2"></div><div class="l3"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px"><div style="height:46px;border-radius:10px;background:#58d6ff22"></div><div style="height:46px;border-radius:10px;background:#8f7dff22"></div><div style="height:46px;border-radius:10px;background:#ffd36a22"></div><div style="height:46px;border-radius:10px;background:#4be3a022"></div></div><span class="soon">Soon</span></div><b>Cosmic shop</b><div class="mute">Skins for your coin.</div></div>
+    <div class="pv"><div class="ph"><div class="l1"></div><div class="l2"></div><div style="display:flex;align-items:flex-end;gap:7px;height:96px;margin-top:16px"><i style="flex:1;height:40%;background:#58d6ff44;border-radius:6px"></i><i style="flex:1;height:75%;background:#ffd36a66;border-radius:6px"></i><i style="flex:1;height:55%;background:#8f7dff55;border-radius:6px"></i><i style="flex:1;height:92%;background:#4be3a066;border-radius:6px"></i></div><span class="soon">Soon</span></div><b>Crew battles</b><div class="mute">Team up and compete.</div></div>
+    <div class="pv"><div class="ph"><div class="l1"></div><div style="display:grid;gap:8px;margin-top:14px"><div style="height:30px;border-radius:9px;background:#ffffff0f"></div><div style="height:30px;border-radius:9px;background:#ffffff0f"></div><div style="height:30px;border-radius:9px;background:#ffd36a22"></div><div style="height:30px;border-radius:9px;background:#ffffff0f"></div></div><span class="soon">Soon</span></div><b>Daily quests</b><div class="mute">New goals every day.</div></div>
+  </div>
+  <p class="notice">ZORBIT is a game prototype. Points are virtual and have no cash value.</p>
+</section>
+</div>
+
+<nav class="nav" id="nav">
+  <button class="active" data-tab="home"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></svg>Home</button>
+  <button data-tab="upgrade"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Upgrade</button>
+  <button data-tab="tasks"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>Tasks<i class="badge" id="taskBadge"></i></button>
+  <button data-tab="friends"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/></svg>Rating</button>
+  <button data-tab="airdrop"><svg viewBox="0 0 24 24"><path d="M12 2a8 8 0 00-8 8h16a8 8 0 00-8-8zM4 10l8 11M20 10l-8 11M12 10v11"/></svg>Airdrop</button>
+</nav>
+<div class="toast" id="toast">+1</div>
+
+<script>
+const tg=window.Telegram?.WebApp;try{tg?.ready();tg?.expand();tg?.setHeaderColor?.('#070b18');tg?.setBackgroundColor?.('#070b18')}catch(e){}
+const $=id=>document.getElementById(id);
+const CAP=1e9;
+
+/* ---------- state ---------- */
+const KEY='zorbit_demo_v2',OLD='zorbit_demo_v1';
+const D={balance:0,energy:1000,taps:0,total:0,lv:{tap:0,energy:0,regen:0,miner:0},done:{},day:0,streak:0,last:Date.now(),combo:0};
+let s=JSON.parse(JSON.stringify(D));
+try{
+  const cur=localStorage.getItem(KEY),old=localStorage.getItem(OLD);
+  if(cur){const p=JSON.parse(cur);s={...s,...p,lv:{...s.lv,...(p.lv||{})},done:{...(p.done||{})}}}
+  else if(old){const o=JSON.parse(old);s.balance=o.balance||0;s.total=o.balance||0;s.taps=o.taps||0;s.lv.tap=o.tapLevel||0;s.lv.energy=o.energyLevel||0;s.lv.miner=o.miner||0;s.done.tap=!!o.claimedTap;s.done.up=!!o.claimedUpgrade}
+}catch(e){}
+function save(){s.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+
+/* ---------- number formats ---------- */
+const full=n=>Math.floor(n).toLocaleString('en-US');
+function short(n){n=Math.floor(n);if(n>=1e9)return (n/1e9).toFixed(n%1e9?2:0).replace(/\.?0+$/,'')+'B';if(n>=1e6)return (n/1e6).toFixed(n>=1e8?0:n>=1e7?1:2).replace(/\.?0+$/,'')+'M';if(n>=1e4)return (n/1e3).toFixed(n>=1e5?0:1).replace(/\.?0+$/,'')+'K';return String(n)}
+
+/* ---------- game design: levels scale to ~1B ---------- */
+const UP={
+  tap:{name:'Tap power',ico:'👆',max:30,desc:l=>'+'+short(tapVal(l))+' per tap',cost:l=>Math.round(50*Math.pow(1.75,l))},
+  energy:{name:'Energy tank',ico:'🔋',max:25,desc:l=>short(1000+l*600)+' max energy',cost:l=>Math.round(100*Math.pow(1.7,l))},
+  regen:{name:'Recharge speed',ico:'⚡',max:20,desc:l=>(3+l*1.5).toFixed(1)+' energy / sec',cost:l=>Math.round(300*Math.pow(1.9,l))},
+  miner:{name:'Auto miner',ico:'⛏️',max:30,desc:l=>l?short(minerRate(l)*3600)+' coins / hour':'Earns while you are away',cost:l=>Math.round(500*Math.pow(1.8,l))}
+};
+const tapVal=l=>Math.round(Math.pow(1.5,l));
+const minerRate=l=>l?2*Math.pow(1.55,l-1):0;
+const maxEnergy=()=>1000+s.lv.energy*600;
+const regen=()=>3+s.lv.regen*1.5;
+const perTap=()=>tapVal(s.lv.tap);
+const perSec=()=>minerRate(s.lv.miner);
+
+const LEAGUES=[['Bronze',0,'#cd8b57'],['Silver',1e4,'#c4cde0'],['Gold',1e6,'#ffd36a'],['Platinum',1e7,'#5fe0d0'],['Diamond',1e8,'#6bb8ff'],['Cosmic',1e9,'#c07bff']];
+function league(b){let i=0;LEAGUES.forEach((l,k)=>{if(b>=l[1])i=k});return i}
+
+/* ---------- missions ---------- */
+const TASKS=[
+  {id:'tap',ico:'🚀',n:'First contact',d:'Tap the coin 25 times',r:100,ok:()=>s.taps>=25},
+  {id:'up',ico:'⚡',n:'Power seeker',d:'Buy your first upgrade',r:150,ok:()=>Object.values(s.lv).some(v=>v>0)},
+  {id:'t1k',ico:'👆',n:'Warm fingers',d:'Tap 1,000 times',r:5000,ok:()=>s.taps>=1000},
+  {id:'b1m',ico:'🌟',n:'Millionaire',d:'Reach 1,000,000 coins',r:50000,ok:()=>s.total>=1e6},
+  {id:'b100m',ico:'💎',n:'Diamond orbit',d:'Reach 100,000,000 coins',r:5e6,ok:()=>s.total>=1e8},
+  {id:'b1b',ico:'🌌',n:'Cosmic one billion',d:'Reach 1,000,000,000 coins',r:1e7,ok:()=>s.total>=1e9},
+  {id:'daily',ico:'📅',n:'Daily check-in',d:()=>'Come back every day · streak '+s.streak,r:()=>1000*Math.pow(2,Math.min(s.streak,12)),ok:()=>s.day!==today(),daily:1}
+];
+const today=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+
+/* ---------- leaderboard (real players only) ---------- */
+let bk='all';
+
+/* ---------- render ---------- */
+function setLeagueColor(){document.documentElement.style.setProperty('--lg',LEAGUES[league(s.total)][2])}
+function myScore(){return bk==='week'?Math.min(s.weekGain||0,CAP):s.balance}
+function rankOf(kind,score){const b=board(kind);let r=1;for(const e of b)if(e.s>score)r++;return r}
+function renderHome(){
+  $('balance').textContent=full(s.balance);
+  $('energy').textContent=full(s.energy);$('maxenergy').textContent=full(maxEnergy());
+  $('energyfill').style.width=(100*s.energy/maxEnergy())+'%';
+  $('perTap').textContent=short(perTap());$('perHour').textContent=short(perSec()*3600);
+  const li=league(s.total),L=LEAGUES[li],N=LEAGUES[li+1];setLeagueColor();
+  $('leagueName').textContent=L[0]+' league';
+  if(N){$('lbar').style.width=Math.min(100,100*(s.total-L[1])/(N[1]-L[1]))+'%';$('lfrom').textContent=short(L[1]);$('lto').textContent=short(N[1])+' · '+N[0]}
+  else{$('lbar').style.width='100%';$('lfrom').textContent='Top league';$('lto').textContent='1B reached'}
+  $('rankHome').textContent='—';
+  $('leagueRank').textContent='';
+  $('pAv').textContent=($('pName').textContent||'P')[0].toUpperCase();
+}
+function renderUp(){
+  $('upList').innerHTML=Object.keys(UP).map(k=>{const u=UP[k],l=s.lv[k],mx=l>=u.max,c=mx?0:u.cost(l),can=!mx&&s.balance>=c;
+    let pips='';for(let i=0;i<10;i++)pips+='<i class="'+(i<Math.ceil(l/u.max*10)?'on':'')+'"></i>';
+    return '<div class="card up"><div class="row"><div class="ico">'+u.ico+'</div><div class="info"><div class="row"><b>'+u.name+'</b><span class="tag">Lv '+l+'/'+u.max+'</span></div>'+
+    '<div class="pips">'+pips+'</div><div class="mute">Now: '+u.desc(l)+(mx?'':' → <span style="color:#fff">'+u.desc(l+1)+'</span>')+'</div></div></div>'+
+    '<div class="row" style="margin-top:12px"><span class="cost num '+(can||mx?'':'no')+'">'+(mx?'Max level':'✦ '+full(c))+'</span><button class="btn" data-up="'+k+'" '+(can?'':'disabled')+'>'+(mx?'Maxed':'Upgrade')+'</button></div></div>'}).join('');
+}
+function renderTasks(){
+  let ready=0;
+  $('taskList').innerHTML=TASKS.map(t=>{const done=!t.daily&&s.done[t.id],ok=!done&&t.ok(),r=typeof t.r==='function'?t.r():t.r;if(ok)ready++;
+    return '<div class="card row"><div class="row" style="justify-content:flex-start;flex:1;min-width:0"><div class="ico">'+t.ico+'</div><div style="min-width:0"><b style="font-size:15px">'+t.n+'</b><div class="mute">'+(typeof t.d==='function'?t.d():t.d)+'</div><div class="cost num" style="margin-top:4px">+ ✦ '+full(r)+'</div></div></div>'+
+    '<button class="btn" data-task="'+t.id+'" '+(ok?'':'disabled')+'>'+(done?'Claimed':(t.daily&&!ok?'Tomorrow':'Claim'))+'</button></div>'}).join('');
+  $('taskBadge').classList.toggle('on',ready>0);
+}
+function renderBoard(){
+  const name=$('pName').textContent||'You';
+  const score=bk==='week'?(s.weekGain||0):s.balance;
+  $('podium').innerHTML='';
+  $('lbList').innerHTML='<div class="card" style="margin:0;text-align:center;background:transparent;border:0">'+
+    '<div class="av" style="background:#58d6ff;margin:4px auto 10px">'+name[0].toUpperCase()+'</div>'+
+    '<b>'+name+' (you)</b><div class="mute" style="margin-top:5px">Your score · '+(bk==='week'?'This week':'All time')+'</div>'+
+    '<div class="cost num" style="font-size:20px;margin-top:8px">'+full(score)+' Z</div>'+
+    '<div class="mute" style="margin-top:12px">Other players will appear here when real player data is connected.</div></div>';
+}
+function renderGoal(){const p=Math.min(100,s.total/CAP*100);$('goalBar').style.width=p+'%';$('goalPct').textContent=(p<.01&&s.total>0?'<0.01':p.toFixed(p<10?2:1))+'%';$('goalNow').textContent=full(s.total)}
+function renderAll(){renderHome();renderUp();renderTasks();renderBoard();renderGoal()}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('show'),1100)}
+function addCoins(n){const room=CAP-s.balance;n=Math.min(n,Math.max(0,room));s.balance+=n;s.total=Math.min(CAP,s.total+n);s.weekGain=(s.weekGain||0)+n;return n}
+
+/* ---------- tapping ---------- */
+const coin=$('tapcoin'),stage=$('stage');
+function tap(x,y){
+  if(s.energy<1){toast('Energy is recharging');return}
+  if(s.balance>=CAP){toast('Balance cap reached: 1B');return}
+  const got=addCoins(perTap());s.energy=Math.max(0,s.energy-1);s.taps++;
+  const r=coin.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  coin.style.setProperty('--ry',((x-cx)/r.width*26)+'deg');coin.style.setProperty('--rx',(-(y-cy)/r.height*26)+'deg');
+  coin.classList.add('hit');clearTimeout(tap.h);tap.h=setTimeout(()=>{coin.classList.remove('hit');coin.style.setProperty('--rx','0deg');coin.style.setProperty('--ry','0deg')},90);
+  const f=document.createElement('div');f.className='tapfx num';f.textContent='+'+short(got);const sr=stage.getBoundingClientRect();f.style.left=(x-sr.left-14)+'px';f.style.top=(y-sr.top-24)+'px';stage.appendChild(f);setTimeout(()=>f.remove(),800);
+  try{tg?.HapticFeedback?.impactOccurred('light')}catch(e){}
+  renderHome();dirty=1;
+}
+let dirty=0;
+coin.addEventListener('pointerdown',e=>{e.preventDefault();tap(e.clientX,e.clientY)});
+coin.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();const r=coin.getBoundingClientRect();tap(r.left+r.width/2,r.top+r.height/2)}});
+coin.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- actions ---------- */
+$('upList').addEventListener('click',e=>{const k=e.target.closest('[data-up]')?.dataset.up;if(!k)return;const u=UP[k],l=s.lv[k];if(l>=u.max)return;const c=u.cost(l);if(s.balance<c)return;
+  s.balance-=c;s.lv[k]++;if(k==='energy')s.energy=Math.min(maxEnergy(),s.energy+600);save();renderAll();toast(u.name+' → level '+s.lv[k]);try{tg?.HapticFeedback?.notificationOccurred('success')}catch(e){}});
+$('taskList').addEventListener('click',e=>{const id=e.target.closest('[data-task]')?.dataset.task;if(!id)return;const t=TASKS.find(x=>x.id===id);if(!t||!t.ok()||(!t.daily&&s.done[id]))return;
+  const r=typeof t.r==='function'?t.r():t.r;
+  if(t.daily){s.streak=(s.day===today()-1)?s.streak+1:1;s.day=today()}else s.done[id]=1;
+  const got=addCoins(r);save();renderAll();toast('+ '+short(got)+' coins')});
+$('copyRef').onclick=async()=>{const c=$('refcode').textContent;try{await navigator.clipboard.writeText(c);toast('Invite code copied')}catch(e){toast(c)}};
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;bk=b.dataset.b;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));renderBoard()});
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));scrollTo(0,0);renderAll()});
+
+/* ---------- profile ---------- */
+const u=tg?.initDataUnsafe?.user;if(u){$('pName').textContent=u.first_name||'Player';$('refcode').textContent='ZORBIT-'+(u.id||'PLAYER')}
+
+/* ---------- offline earnings + loop ---------- */
+{const away=Math.min(3*3600,Math.max(0,(Date.now()-(s.last||Date.now()))/1000));if(away>30&&perSec()>0){const g=addCoins(perSec()*away*.5);if(g>0)setTimeout(()=>toast('While away: +'+short(g)+' coins'),700)}
+ s.energy=Math.min(maxEnergy(),s.energy+away*regen())}
+let lt=Date.now();
+setInterval(()=>{const n=Date.now(),dt=Math.min(5,(n-lt)/1000);lt=n;s.energy=Math.min(maxEnergy(),s.energy+dt*regen());if(perSec())addCoins(perSec()*dt);renderHome();if($('upgrade').classList.contains('active'))renderUp();if($('tasks').classList.contains('active'))renderTasks();if($('airdrop').classList.contains('active'))renderGoal();if($('friends').classList.contains('active'))renderBoard();save()},1000);
+addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+
+/* ---------- starfield ---------- */
+(function(){const c=$('stars'),x=c.getContext('2d');let W,H,st=[];function rs(){W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio;st=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,r:(Math.random()*1.3+.3)*devicePixelRatio,p:Math.random()*6.28,s:Math.random()*.6+.2}))}
+ rs();addEventListener('resize',rs);const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ function d(t){x.clearRect(0,0,W,H);for(const q of st){x.globalAlpha=.25+.5*Math.abs(Math.sin(t/1400*q.s+q.p));x.fillStyle='#cfe4ff';x.beginPath();x.arc(q.x,q.y,q.r,0,6.28);x.fill()}if(!still)requestAnimationFrame(d)}
+ requestAnimationFrame(d)})();
+
+renderAll();
+</script>
+</body>
+</html>
